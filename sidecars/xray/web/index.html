@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>上下文洞察 · Context X-Ray</title>
+  <script src="/preload.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body data-view-mode="__XRAY_VIEW_MODE__">
+  <div id="xray-app" class="app-shell">
+    <!-- Top Bar (dsh-context clean single-row chrome) -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-lockup">
+          <img class="brand-logo" src="/assets/logo.svg" alt="" width="20" height="20" />
+          <h1 id="page-title" class="page-title" data-i18n="app.title">上下文洞察</h1>
+        </div>
+
+        <div class="top-pills">
+          <div class="seg-ctrl mode-switch" role="tablist" aria-label="主视图切换">
+            <button type="button" class="seg-item on" data-mode="dashboard" data-i18n="mode.dashboard">全局洞察</button>
+            <button type="button" class="seg-item" data-mode="session" data-i18n="mode.session">会话透视</button>
+          </div>
+          <button type="button" id="btn-open-diag" class="chip-btn" title="本地健康诊断与阈值">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <circle cx="8" cy="8" r="2.2" />
+              <path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4" stroke-linecap="round" />
+            </svg>
+            <span data-i18n="btn.settings">诊断设置</span>
+            <span id="top-diag-dot" class="status-dot hidden"></span>
+          </button>
+          <span id="zero-quota-pill" class="chip-pill chip-emerald" title="纯本地只读解码，零 LLM 调用，零额外额度消耗">0 额度 · 只读</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div id="dash-date-controls" class="date-controls">
+          <div class="date-picker-anchor">
+            <button type="button" id="btn-date-picker" class="date-picker-btn num" title="点击选择自定义日期范围" aria-haspopup="dialog" aria-expanded="false">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <rect x="2" y="3" width="12" height="11" rx="2" />
+                <path d="M5 1.8v2.4M11 1.8v2.4M2 6.5h12" stroke-linecap="round" />
+              </svg>
+              <span id="range-badge">-- → --</span>
+              <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M4.5 6.5L8 10l3.5-3.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <button type="button" id="btn-clear-day" class="chip-btn chip-blue hidden" title="清除日期筛选">×</button>
+          </div>
+          <div class="seg-ctrl" role="group" aria-label="日期范围">
+            <button type="button" class="seg-item" data-range="today" data-i18n="range.today">今天</button>
+            <button type="button" class="seg-item" data-range="7d" data-i18n="range.7d">近 7 天</button>
+            <button type="button" class="seg-item on" data-range="30d" data-i18n="range.30d">近 30 天</button>
+            <button type="button" class="seg-item" data-range="all" data-i18n="range.all">全部</button>
+          </div>
+        </div>
+
+        <button type="button" id="btn-lang" class="icon-btn" title="Switch language">EN</button>
+        <button type="button" id="btn-refresh" class="icon-btn" title="刷新" aria-label="Refresh">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M13.5 8a5.5 5.5 0 1 1-1.35-3.61" />
+            <path d="M13.5 2.5v2.6h-2.6" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ================================================================ -->
+    <!-- MODE A: GLOBAL INSIGHTS BENTO DASHBOARD (dsh-context signature)  -->
+    <!-- ================================================================ -->
+    <main id="mode-dashboard" class="dash-main">
+      <!-- ROW 1: 6 KPIs | Range Usage Dual-Axis Chart | Activity Heatmap -->
+      <section class="bento-row-1">
+        <!-- 3x2 KPI Grid -->
+        <div class="kpi-6-grid" id="dash-kpis">
+          <div class="stat-tile">
+            <div class="stat-lbl" data-i18n="kpi.sessions">全部会话</div>
+            <div id="dk-sessions" class="stat-big num">--</div>
+            <div id="dk-sessions-sub" class="stat-sub">--</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-lbl" data-i18n="kpi.tokens">Token 消耗</div>
+            <div id="dk-tokens" class="stat-big num">--</div>
+            <div id="dk-tokens-sub" class="stat-sub">--</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-lbl" data-i18n="kpi.cost">预估费用</div>
+            <div id="dk-cost" class="stat-big num">--</div>
+            <div id="dk-cost-sub" class="stat-sub">--</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-lbl" data-i18n="kpi.cache">缓存命中</div>
+            <div id="dk-cache" class="stat-big num">--</div>
+            <div id="dk-cache-sub" class="stat-sub">--</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-lbl" data-i18n="kpi.tools">工具调用</div>
+            <div id="dk-tools" class="stat-big num">--</div>
+            <div id="dk-tools-sub" class="stat-sub">--</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-lbl" data-i18n="kpi.active">活跃时长</div>
+            <div id="dk-active" class="stat-big num">--</div>
+            <div id="dk-active-sub" class="stat-sub">--</div>
+          </div>
+        </div>
+
+        <!-- Middle: Range Usage Dual-Axis Bar Chart -->
+        <div class="bento-card">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <svg class="hd-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <ellipse cx="8" cy="3.5" rx="5.5" ry="2" />
+                <path d="M2.5 3.5v9c0 1.1 2.46 2 5.5 2s5.5-.9 5.5-2v-9" />
+                <path d="M2.5 8c0 1.1 2.46 2 5.5 2s5.5-.9 5.5-2" />
+              </svg>
+              <span class="card-title" data-i18n="card.rangeUsage">范围用量</span>
+            </div>
+          </div>
+          <div id="range-chart" class="range-chart-wrap"></div>
+          <div class="chart-legend">
+            <span class="leg-item"><span class="leg-sq" style="background:var(--c-blue)"></span><span data-i18n="leg.token">Token</span></span>
+            <span class="leg-item"><span class="leg-sq" style="background:var(--c-green)"></span><span data-i18n="leg.cost">费用（公开 API 费率估算）</span></span>
+          </div>
+        </div>
+
+        <!-- Right: Calendar Activity Heatmap -->
+        <div class="bento-card heatmap-card">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <svg class="hd-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M2.5 11.5A6 6 0 1 1 13.5 11.5" stroke-linecap="round" />
+                <path d="M8 8l3-3" stroke-linecap="round" />
+              </svg>
+              <span class="card-title" data-i18n="card.activity">活跃度</span>
+            </div>
+            <div class="hd-right">
+              <span class="muted-xs" data-i18n="hm.filterHint">按日期筛选</span>
+              <div class="seg-ctrl seg-xs" role="group">
+                <button type="button" class="seg-item" data-hm="sessions" data-i18n="hm.sessions">会话</button>
+                <button type="button" class="seg-item on" data-hm="tokens" data-i18n="hm.tokens">Token 消耗</button>
+              </div>
+            </div>
+          </div>
+          <div id="cal-heatmap" class="cal-heatmap-wrap"></div>
+          <div class="hm-footer">
+            <span class="muted-xs" data-i18n="hm.less">少</span>
+            <span class="hm-sq lv0"></span>
+            <span class="hm-sq lv1"></span>
+            <span class="hm-sq lv2"></span>
+            <span class="hm-sq lv3"></span>
+            <span class="hm-sq lv4"></span>
+            <span class="muted-xs" data-i18n="hm.more">多</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ROW 2: Token Breakdown Donut | Timing Breakdown Donut -->
+      <section class="bento-row-2">
+        <div class="bento-card donut-card">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <svg class="hd-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <ellipse cx="8" cy="4" rx="5" ry="2" />
+                <path d="M3 4v8c0 1.1 2.24 2 5 2s5-.9 5-2V4" />
+              </svg>
+              <span class="card-title" data-i18n="card.tokenStats">Token 统计</span>
+            </div>
+          </div>
+          <div id="dash-token-donut" class="donut-panel"></div>
+        </div>
+
+        <div class="bento-card donut-card">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <svg class="hd-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <circle cx="8" cy="8" r="6" />
+                <path d="M8 4.5V8l2.5 1.5" stroke-linecap="round" />
+              </svg>
+              <span class="card-title" data-i18n="card.timingStats">耗时统计</span>
+            </div>
+            <span id="dash-speed" class="muted-sm num">--</span>
+          </div>
+          <div id="dash-timing-donut" class="donut-panel"></div>
+        </div>
+      </section>
+
+      <!-- ROW 3: 4 Distribution Cards (Projects | Skills | Tool Calls | Commands) -->
+      <section class="bento-row-3">
+        <div class="bento-card dist-card">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <svg class="hd-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.3 1.5h4.7A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12V4.5z" />
+              </svg>
+              <span class="card-title" data-i18n="card.projects">项目分布</span>
+            </div>
+            <span id="dist-projects-meta" class="muted-xs num">--</span>
+          </div>
+          <div id="dist-projects-list" class="dist-list"></div>
+        </div>
+
+        <div class="bento-card dist-card">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <svg class="hd-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M2.5 3.5h4.5a2 2 0 0 1 2 2v8a1.5 1.5 0 0 0-1.5-1.5h-5v-8.5zM13.5 3.5H9a2 2 0 0 0-2 2v8a1.5 1.5 0 0 1 1.5-1.5h5v-8.5z" />
+              </svg>
+              <span class="card-title" data-i18n="card.skills">技能加载</span>
+            </div>
+            <span id="dist-skills-meta" class="muted-xs num">--</span>
+          </div>
+          <div id="dist-skills-list" class="dist-list"></div>
+        </div>
+
+        <div class="bento-card dist-card">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <svg class="hd-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M10.8 2.7a3.2 3.2 0 0 0-4 4L2.6 10.9a1.4 1.4 0 1 0 2 2l4.2-4.2a3.2 3.2 0 0 0 4-4l-1.9 1.9-1.8-.3-.3-1.8 2-1.8z" />
+              </svg>
+              <span class="card-title" data-i18n="card.tools">工具调用</span>
+            </div>
+            <span id="dist-tools-meta" class="muted-xs num">--</span>
+          </div>
+          <div id="dist-tools-list" class="dist-list"></div>
+        </div>
+
+        <div class="bento-card dist-card">
+          <div class="card-hd">
+            <div class="card-title-row">
+              <svg class="hd-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M3 4.5l3.5 3.5L3 11.5M8 11.5h5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span class="card-title" data-i18n="card.commands">命令执行</span>
+            </div>
+            <span id="dist-commands-meta" class="muted-xs num">--</span>
+          </div>
+          <div id="dist-commands-list" class="dist-list"></div>
+        </div>
+      </section>
+
+      <!-- ROW 4: Sessions Toolbar & Rich Session Cards -->
+      <section class="sessions-section">
+        <div class="sessions-toolbar">
+          <div class="sessions-title-wrap">
+            <span class="card-title" data-i18n="card.sessions">会话</span>
+            <span id="sess-count-badge" class="count-pill num">0</span>
+          </div>
+
+          <input id="sess-search" class="dark-input sess-search" type="search" placeholder="搜索标题 / 目录 / 模型..." />
+
+          <select id="sess-type-filter" class="dark-select" aria-label="会话过滤">
+            <option value="all" data-i18n="sess.all">全部会话（含子代理）</option>
+            <option value="main" data-i18n="sess.main">仅主会话</option>
+            <option value="sub" data-i18n="sess.sub">仅子代理</option>
+          </select>
+
+          <div class="seg-ctrl" role="group" aria-label="排序方式">
+            <button type="button" class="seg-item on" data-sort="recent" data-i18n="sort.recent">最近更新</button>
+            <button type="button" class="seg-item" data-sort="tokens" data-i18n="sort.tokens">Token 总用量</button>
+            <button type="button" class="seg-item" data-sort="context" data-i18n="sort.context">当前上下文</button>
+          </div>
+        </div>
+
+        <div id="ws-filter-chips" class="ws-chips"></div>
+        <div id="sess-cards-grid" class="sess-cards-grid"></div>
+      </section>
+    </main>
+
+    <!-- ================================================================ -->
+    <!-- MODE B: SINGLE-SESSION DEEP X-RAY INSPECTOR                      -->
+    <!-- ================================================================ -->
+    <main id="mode-session" class="session-main hidden">
+      <!-- Session Context Bar -->
+      <div class="session-header-bar">
+        <div class="sh-left">
+          <button type="button" id="btn-back-dash" class="chip-btn">
+            <span>←</span>
+            <span data-i18n="btn.backDash">洞察总览</span>
+          </button>
+          <select id="session-select" class="dark-select session-picker" aria-label="切换会话">
+            <option value="">跟随当前会话 (Auto)</option>
+          </select>
+          <span id="source-pill" class="chip-pill">--</span>
+          <span id="model-pill" class="chip-pill">--</span>
+        </div>
+
+        <nav class="sub-tabs" role="tablist">
+          <button type="button" class="sub-tab on" data-stab="xray" data-i18n="stab.xray">上下文透视</button>
+          <button type="button" class="sub-tab" data-stab="browser">
+            <span data-i18n="stab.browser">浏览器 &amp; Diff</span>
+            <span id="badge-steps" class="mini-badge hidden">0</span>
+          </button>
+          <button type="button" class="sub-tab" data-stab="audit" data-i18n="stab.audit">配置审计</button>
+          <button type="button" class="sub-tab" data-stab="agents">
+            <span data-i18n="stab.agents">多代理与泳道</span>
+            <span id="badge-agents" class="mini-badge hidden">0</span>
+          </button>
+          <button type="button" class="sub-tab" data-stab="diagnostics">
+            <span data-i18n="stab.diag">健康诊断</span>
+            <span id="badge-diag" class="mini-badge hidden">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Empty Session State -->
+      <section id="sess-empty" class="empty-box hidden">
+        <div class="empty-title" data-i18n="empty.title">暂无会话记录</div>
+        <div class="muted-sm" data-i18n="empty.desc">发送一条消息或从上方选择历史会话即可透视。</div>
+      </section>
+
+      <!-- Session Subviews -->
+      <div id="sess-body" class="sess-body">
+        <!-- SUBTAB 1: X-RAY OVERVIEW -->
+        <section id="sview-xray" class="sview">
+          <div id="diag-banner" class="alert-bar hidden" role="button" tabindex="0"></div>
+
+          <div class="xray-grid">
+            <div class="bento-card donut-card">
+              <div class="card-hd">
+                <div class="hero-nums">
+                  <strong id="ov-pct" class="hero-pct num">0%</strong>
+                  <span id="ov-ratio" class="muted-sm num">0 / 256k</span>
+                </div>
+                <div class="seg-ctrl seg-xs" role="group">
+                  <button type="button" class="seg-item on" data-viz="donut" data-i18n="viz.donut">环形</button>
+                  <button type="button" class="seg-item" data-viz="bar" data-i18n="viz.bar">堆叠条</button>
+                  <button type="button" class="seg-item" data-viz="treemap" data-i18n="viz.treemap">树图</button>
+                  <button type="button" class="seg-item" data-viz="grid" data-i18n="viz.grid">网格</button>
+                </div>
+              </div>
+
+              <div id="viz-donut" class="donut-panel compact-donut"></div>
+              <div id="viz-bar" class="bar-track hidden"></div>
+              <div id="viz-treemap" class="treemap-wrap hidden"></div>
+              <div id="viz-grid" class="cell-grid hidden"></div>
+
+              <div class="mini-kpi-row">
+                <div class="mini-kpi">
+                  <span class="muted-xs" data-i18n="kpi.free">剩余可用</span>
+                  <strong id="kpi-free" class="num">--</strong>
+                </div>
+                <div class="mini-kpi">
+                  <span class="muted-xs" data-i18n="kpi.lastCache">最新缓存</span>
+                  <strong id="kpi-last-cache" class="num">--</strong>
+                </div>
+                <div class="mini-kpi">
+                  <span class="muted-xs" data-i18n="kpi.sessCache">会话累计缓存</span>
+                  <strong id="kpi-sess-cache" class="num">--</strong>
+                </div>
+                <div class="mini-kpi">
+                  <span class="muted-xs" data-i18n="kpi.compaction">压缩释放</span>
+                  <strong id="kpi-compaction" class="num">--</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="bento-card">
+              <div class="card-hd">
+                <span class="card-title" data-i18n="ov.breakdown">上下文分组构成（点击展开子项）</span>
+                <span id="ov-breakdown-sub" class="muted-xs num">--</span>
+              </div>
+              <div id="ov-groups" class="group-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SUBTAB 2: CONTEXT BROWSER & DIFF -->
+        <section id="sview-browser" class="sview hidden">
+          <div class="bento-card">
+            <div class="card-hd wrap-hd">
+              <span class="card-title" data-i18n="br.timeline">上下文演进时间线</span>
+              <div class="hd-right">
+                <div class="seg-ctrl seg-xs" role="group">
+                  <button type="button" class="seg-item on" data-metric="prompt" data-i18n="metric.prompt">总占用</button>
+                  <button type="button" class="seg-item" data-metric="uncached" data-i18n="metric.uncached">新增输入</button>
+                  <button type="button" class="seg-item" data-metric="output" data-i18n="metric.output">输出/思考</button>
+                </div>
+                <div class="zoom-row">
+                  <button type="button" id="zoom-out" class="chip-btn">-</button>
+                  <button type="button" id="zoom-reset" class="chip-btn num">1x</button>
+                  <button type="button" id="zoom-in" class="chip-btn">+</button>
+                </div>
+              </div>
+            </div>
+            <div id="timeline-scroll" class="timeline-scroll">
+              <div id="timeline-canvas" class="timeline-canvas"></div>
+            </div>
+            <div class="muted-xs" data-i18n="br.zoomHint">滚轮以光标为中心缩放 · 虚线标记压缩里程碑 · 点击节点查看分组 Diff</div>
+          </div>
+
+          <div class="browser-split">
+            <div class="bento-card">
+              <div class="card-hd">
+                <span class="card-title" data-i18n="br.steps">逐轮请求列表</span>
+                <span id="br-step-count" class="muted-xs num">0</span>
+              </div>
+              <div id="br-step-list" class="step-list"></div>
+            </div>
+
+            <div class="bento-card">
+              <div class="card-hd">
+                <span class="card-title" data-i18n="br.detail">步骤详情与分组 Diff</span>
+                <span id="br-detail-badge" class="chip-pill">--</span>
+              </div>
+              <div id="br-detail-body" class="detail-body"></div>
+            </div>
+          </div>
+
+          <div class="bento-card">
+            <div class="card-hd">
+              <span class="card-title" data-i18n="br.hotspots">高耗工具调用（膨胀热点 Top 25）</span>
+              <span id="br-hotspots-count" class="muted-xs num">0</span>
+            </div>
+            <div id="br-hotspots-list" class="hotspot-list"></div>
+          </div>
+        </section>
+
+        <!-- SUBTAB 3: CUSTOMIZATIONS & MCP AUDIT -->
+        <section id="sview-audit" class="sview hidden">
+          <div class="mini-kpi-row">
+            <div class="stat-tile compact-tile">
+              <div class="stat-lbl" data-i18n="au.activePrefix">常驻前缀开销</div>
+              <div id="au-active-tok" class="stat-med num">--</div>
+            </div>
+            <div class="stat-tile compact-tile">
+              <div class="stat-lbl" data-i18n="au.deferredSaved">渐进披露已节省</div>
+              <div id="au-deferred-tok" class="stat-med num c-green">--</div>
+            </div>
+            <div class="stat-tile compact-tile">
+              <div class="stat-lbl" data-i18n="au.mcpTotal">MCP 服务器 / 工具</div>
+              <div id="au-mcp-count" class="stat-med num">--</div>
+            </div>
+            <div class="stat-tile compact-tile">
+              <div class="stat-lbl" data-i18n="au.skillsRules">Skills / Rules</div>
+              <div id="au-sr-count" class="stat-med num">--</div>
+            </div>
+          </div>
+
+          <div class="audit-toolbar">
+            <div class="seg-ctrl" role="group">
+              <button type="button" class="seg-item on" data-audit-filter="all" data-i18n="filter.all">全部</button>
+              <button type="button" class="seg-item" data-audit-filter="active" data-i18n="filter.active">仅已加载</button>
+              <button type="button" class="seg-item" data-audit-filter="deferred" data-i18n="filter.deferred">仅延迟</button>
+            </div>
+            <input id="audit-search" class="dark-input" type="search" placeholder="搜索 MCP / Skill / Rule..." />
+          </div>
+
+          <div id="audit-sections" class="audit-sections"></div>
+        </section>
+
+        <!-- SUBTAB 4: MULTI-AGENT TOPOLOGY & TRACE -->
+        <section id="sview-agents" class="sview hidden">
+          <div class="bento-card">
+            <div class="card-hd">
+              <span class="card-title" data-i18n="ag.topology">多 Agent 协作拓扑</span>
+              <span id="ag-sub-count" class="muted-xs num">0</span>
+            </div>
+            <div id="ag-topology" class="topology-wrap"></div>
+          </div>
+
+          <div class="bento-card">
+            <div class="card-hd wrap-hd">
+              <span class="card-title" data-i18n="ag.trace">按步骤执行泳道 (Execution Trace)</span>
+              <div class="seg-ctrl seg-xs" role="group">
+                <button type="button" class="seg-item on" data-lane="all" data-i18n="lane.all">全部</button>
+                <button type="button" class="seg-item" data-lane="planner" data-i18n="lane.planner">模型</button>
+                <button type="button" class="seg-item" data-lane="tool" data-i18n="lane.tool">工具</button>
+                <button type="button" class="seg-item" data-lane="subagent" data-i18n="lane.subagent">子代理</button>
+                <button type="button" class="seg-item" data-lane="compaction" data-i18n="lane.compaction">压缩</button>
+                <button type="button" class="seg-item" data-lane="error" data-i18n="lane.error">异常</button>
+              </div>
+            </div>
+            <div id="ag-trace-list" class="trace-list"></div>
+          </div>
+        </section>
+
+        <!-- SUBTAB 5: HEALTH DIAGNOSTICS -->
+        <section id="sview-diagnostics" class="sview hidden">
+          <div class="diag-top-grid">
+            <div class="bento-card score-card">
+              <div class="score-ring-wrap">
+                <svg class="score-ring" viewBox="0 0 88 88" width="84" height="84" aria-hidden="true">
+                  <circle class="score-track" cx="44" cy="44" r="35" />
+                  <circle id="diag-ring-arc" class="score-arc" cx="44" cy="44" r="35" stroke-dasharray="219.9" stroke-dashoffset="0" />
+                </svg>
+                <div class="score-center">
+                  <strong id="diag-score" class="num">--</strong>
+                  <span id="diag-grade" class="muted-xs">--</span>
+                </div>
+              </div>
+              <div class="score-copy">
+                <div class="card-title" data-i18n="dg.health">上下文健康评分</div>
+                <p class="muted-sm" data-i18n="dg.zeroNote">全部诊断均由本地规则引擎实时计算，零 LLM 请求、零额外 Prompt 注入、零额度消耗。</p>
+              </div>
+            </div>
+
+            <div class="bento-card">
+              <div class="card-hd">
+                <span class="card-title" data-i18n="dg.thresholds">预警阈值（仅存本地）</span>
+                <button type="button" id="dg-reset-th" class="chip-btn" data-i18n="btn.reset">恢复默认</button>
+              </div>
+              <div class="th-grid">
+                <label class="th-field">
+                  <span data-i18n="dg.thWarn">预警占用 (%)</span>
+                  <input id="th-warn" class="dark-input num" type="number" min="30" max="95" step="5" value="70" />
+                </label>
+                <label class="th-field">
+                  <span data-i18n="dg.thCrit">严重占用 (%)</span>
+                  <input id="th-crit" class="dark-input num" type="number" min="40" max="99" step="5" value="85" />
+                </label>
+                <label class="th-field">
+                  <span data-i18n="dg.thCache">低缓存预警 (%)</span>
+                  <input id="th-cache" class="dark-input num" type="number" min="5" max="95" step="5" value="40" />
+                </label>
+                <label class="th-field">
+                  <span data-i18n="dg.thHeavy">大工具输出 (tok)</span>
+                  <input id="th-heavy" class="dark-input num" type="number" min="1000" max="100000" step="1000" value="8000" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="bento-card">
+            <div class="card-hd">
+              <span class="card-title" data-i18n="dg.findings">诊断报告与优化建议</span>
+              <span id="dg-count" class="muted-xs num">0</span>
+            </div>
+            <div id="dg-findings" class="findings-list"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Interactive Date Range Picker Popover -->
+  <div id="date-popover" class="dp-popover hidden" role="dialog" aria-label="选择日期范围">
+    <div id="dp-presets" class="dp-presets"></div>
+    <div class="dp-cal-nav">
+      <button type="button" id="dp-prev-month" class="dp-nav-btn" aria-label="上个月">‹</button>
+      <span id="dp-month-label" class="dp-month-label num">--</span>
+      <div class="dp-actions">
+        <button type="button" id="dp-jump-today" class="dp-preset" data-i18n="dp.todayBtn">今</button>
+        <button type="button" id="dp-next-month" class="dp-nav-btn" aria-label="下个月">›</button>
+      </div>
+    </div>
+    <div id="dp-weekdays" class="dp-weekdays"></div>
+    <div id="dp-days" class="dp-days"></div>
+    <div class="dp-inputs">
+      <input type="date" id="dp-from" class="dp-date-input" aria-label="开始日期" />
+      <span class="muted-xs">→</span>
+      <input type="date" id="dp-to" class="dp-date-input" aria-label="结束日期" />
+    </div>
+    <div class="dp-footer">
+      <span id="dp-hint" class="dp-hint"></span>
+      <div class="dp-actions">
+        <button type="button" id="dp-reset" class="chip-btn" data-i18n="btn.reset">恢复默认</button>
+        <button type="button" id="dp-apply" class="btn-primary-sm" data-i18n="dp.apply">应用</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Tooltip for SVG Charts -->
+  <div id="chart-tip" class="chart-tip hidden" role="tooltip"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
