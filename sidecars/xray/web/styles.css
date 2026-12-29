@@ -113,13 +113,9 @@ html, body {
 .muted-sm { color: var(--xr-muted); font-size: 12px; }
 .muted-xs { color: var(--xr-muted); font-size: 11px; }
 .c-green { color: var(--c-green); }
-.c-emerald { color: #34d399; }
-.c-cyan { color: #22d3ee; }
 .c-amber { color: var(--c-amber); }
 .c-red { color: var(--c-red); }
 .c-blue { color: var(--c-blue); }
-:root[data-theme="light"] .c-emerald { color: #059669; }
-:root[data-theme="light"] .c-cyan { color: #0891b2; }
 
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -1111,29 +1107,6 @@ button { cursor: pointer; }
 .sc-kv-k { color: var(--xr-muted); }
 .sc-kv-v { font-weight: 600; color: var(--xr-fg); }
 
-.sc-tele-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 7px;
-  border-top: 1px dashed var(--xr-border);
-  font-size: 11px;
-  color: var(--xr-muted);
-}
-.sc-tele-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-.sc-tele-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
 /* ================================================================== */
 /* MODE B: SINGLE-SESSION DEEP X-RAY                                  */
 /* ================================================================== */
@@ -1293,12 +1266,6 @@ button { cursor: pointer; }
 @container (min-width: 520px) {
   .mini-kpi-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-.mini-kpi-row.mini-kpi-6 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-@container (min-width: 440px) {
-  .mini-kpi-row.mini-kpi-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 .mini-kpi {
   background: var(--xr-card-2);
   border: 1px solid var(--xr-border);
@@ -1307,28 +1274,8 @@ button { cursor: pointer; }
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 0;
 }
-.mini-kpi strong {
-  font-size: 13.5px;
-  color: var(--xr-fg);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.mini-kpi-sub {
-  font-size: 10.5px;
-  color: var(--xr-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tag-speed {
-  background: color-mix(in srgb, var(--c-cyan) 16%, transparent);
-  color: #22d3ee;
-}
-:root[data-theme="light"] .tag-speed { color: #0e7490; }
+.mini-kpi strong { font-size: 13.5px; color: var(--xr-fg); }
 
 /* Group Breakdown List */
 .group-list { display: flex; flex-direction: column; gap: 4px; }
