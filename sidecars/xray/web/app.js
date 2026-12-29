@@ -39,8 +39,6 @@
       'kpi.tools': '工具调用',
       'kpi.active': '活跃时长',
       'kpi.free': '剩余可用',
-      'kpi.speed': '输出速度',
-      'kpi.ttft': '首字延迟',
       'kpi.lastCache': '最新缓存',
       'kpi.sessCache': '会话累计缓存',
       'kpi.compaction': '压缩释放',
@@ -80,8 +78,6 @@
       'metric.prompt': '总占用',
       'metric.uncached': '新增输入',
       'metric.output': '输出/思考',
-      'metric.speed': '速度 tok/s',
-      'metric.cache': '缓存命中 %',
       'br.zoomHint': '滚轮以光标为中心缩放 · 虚线标记压缩里程碑 · 点击节点查看分组 Diff',
       'br.steps': '逐轮请求列表',
       'br.detail': '步骤详情与分组 Diff',
@@ -172,8 +168,6 @@
       'kpi.tools': 'Tool Calls',
       'kpi.active': 'Active Time',
       'kpi.free': 'Free Headroom',
-      'kpi.speed': 'Output Speed',
-      'kpi.ttft': 'TTFT',
       'kpi.lastCache': 'Last Cache',
       'kpi.sessCache': 'Session Cache',
       'kpi.compaction': 'Compacted',
@@ -213,8 +207,6 @@
       'metric.prompt': 'Total Prompt',
       'metric.uncached': 'Uncached Δ',
       'metric.output': 'Output/Think',
-      'metric.speed': 'Speed tok/s',
-      'metric.cache': 'Cache Hit %',
       'br.zoomHint': 'Scroll wheel zooms around cursor · Dashed lines mark compactions · Click step for Diff',
       'br.steps': 'Turn-by-Turn Requests',
       'br.detail': 'Step Detail & Group Diff',
@@ -829,9 +821,6 @@
           state.lang === 'en'
             ? `${s.userTurns}T · ${s.stepCount} steps`
             : `${s.userTurns} 轮 ${s.stepCount} 步`;
-        const cacheCls =
-          s.cacheHitRatio >= 80 ? 'c-emerald' : s.cacheHitRatio >= 45 ? 'c-amber' : 'c-red';
-        const speedText = s.outputTokPerSec > 0 ? `${s.outputTokPerSec} tok/s` : '-- tok/s';
         return `
           <button type="button" class="sess-card${isCurrent ? ' active-sess' : ''}" data-open-session="${esc(s.conversationId)}">
             <div class="sc-head">
@@ -851,12 +840,8 @@
               <div class="sc-kv">
                 <div class="sc-kv-row"><span class="sc-kv-k">${esc(t('turnsLabel'))}</span><span class="sc-kv-v num">${esc(turnsText)}</span></div>
                 <div class="sc-kv-row"><span class="sc-kv-k">${esc(t('totalTokLabel'))}</span><span class="sc-kv-v num">${fmtTok(s.totalTokens)}</span></div>
-                <div class="sc-kv-row"><span class="sc-kv-k">${esc(t('estCostLabel'))}</span><span class="sc-kv-v num">${fmtCost(s.estimatedCostUsd)}</span></div>
+                <div class="sc-kv-row"><span class="sc-kv-k">${esc(t('estCostLabel'))}</span><span class="sc-kv-v num">${fmtCost(s.estimatedCostUsd)} <span class="muted-xs">(${s.cacheHitRatio}%)</span></span></div>
               </div>
-            </div>
-            <div class="sc-tele-bar num">
-              <span class="sc-tele-item"><span class="sc-tele-dot" style="background:var(--c-cyan)"></span><span class="${s.outputTokPerSec > 0 ? 'c-cyan' : ''}">${esc(speedText)}</span></span>
-              <span class="sc-tele-item"><span class="sc-tele-dot" style="background:var(--c-emerald)"></span><span>${esc(t('cacheHitLabel'))}</span> <strong class="${cacheCls}">${Number(s.cacheHitRatio || 0).toFixed(1)}%</strong></span>
             </div>
           </button>
         `;
@@ -1072,51 +1057,12 @@
       banner.classList.add('hidden');
     }
 
-    const spd = snap.speed || {};
-    const shownSpeed = spd.displayTokPerSec || spd.latestTokPerSec || spd.avgTokPerSec || 0;
-    const speedEl = $('kpi-speed');
-    speedEl.textContent = shownSpeed > 0 ? `${shownSpeed} tok/s` : '--';
-    speedEl.className = `num${shownSpeed > 0 ? ' c-cyan' : ''}`;
-    $('kpi-speed-sub').textContent =
-      spd.avgTokPerSec > 0
-        ? state.lang === 'en'
-          ? `avg ${spd.avgTokPerSec} · peak ${spd.peakTokPerSec}`
-          : `均 ${spd.avgTokPerSec} · 峰 ${spd.peakTokPerSec}`
-        : state.lang === 'en'
-          ? 'awaiting reply'
-          : '等待响应';
-
-    const ttftVal = spd.latestTtftSec || spd.avgTtftSec || 0;
-    $('kpi-ttft').textContent = ttftVal > 0 ? `${ttftVal.toFixed(2)}s` : '--';
-    $('kpi-ttft-sub').textContent =
-      spd.avgTtftSec > 0
-        ? state.lang === 'en'
-          ? `avg ${spd.avgTtftSec.toFixed(2)}s`
-          : `均值 ${spd.avgTtftSec.toFixed(2)}s`
-        : state.lang === 'en'
-          ? 'DB timing'
-          : '需 DB 耗时';
-
-    const cache = snap.cache || {};
-    const cacheColorCls = (r) => (r >= 80 ? ' c-emerald' : r >= 45 ? ' c-amber' : ' c-red');
-    const lastCacheEl = $('kpi-last-cache');
-    lastCacheEl.textContent = cache.lastPromptTokens > 0 ? `${cache.cacheHitRatio}%` : '--';
-    lastCacheEl.className = `num${cache.lastPromptTokens > 0 ? cacheColorCls(cache.cacheHitRatio) : ''}`;
-    $('kpi-last-cache-sub').textContent =
-      cache.lastPromptTokens > 0 ? `${fmtTok(cache.cachedTokens)} / ${fmtTok(cache.lastPromptTokens)}` : '--';
-
-    const sessCacheEl = $('kpi-sess-cache');
-    sessCacheEl.textContent = cache.cumulativeInputTokens > 0 ? `${cache.sessionCacheHitRatio}%` : '--';
-    sessCacheEl.className = `num${cache.cumulativeInputTokens > 0 ? cacheColorCls(cache.sessionCacheHitRatio) : ''}`;
-    $('kpi-sess-cache-sub').textContent =
-      cache.cumulativeInputTokens > 0 ? `${fmtTok(cache.cumulativeCachedTokens)} hit` : '--';
-
     $('kpi-free').textContent = fmtTok(snap.freeTokens);
-    $('kpi-free-sub').textContent = `${(100 - pct).toFixed(1)}% free`;
-
+    const cache = snap.cache || {};
+    $('kpi-last-cache').textContent = cache.lastPromptTokens > 0 ? `${cache.cacheHitRatio}% (${fmtTok(cache.cachedTokens)})` : '--';
+    $('kpi-sess-cache').textContent = cache.cumulativeInputTokens > 0 ? `${cache.sessionCacheHitRatio}%` : '--';
     const cpCount = snap.compaction?.count || 0;
-    $('kpi-compaction').textContent = cpCount > 0 ? `${cpCount}x` : '0';
-    $('kpi-compaction-sub').textContent = cpCount > 0 ? `-${fmtTok(snap.compaction.totalSavedTokens)}` : '--';
+    $('kpi-compaction').textContent = cpCount > 0 ? `${cpCount}x · -${fmtTok(snap.compaction.totalSavedTokens)}` : '0';
 
     document.querySelectorAll('[data-viz]').forEach((b) => b.classList.toggle('on', b.dataset.viz === state.viz));
     $('viz-donut').classList.toggle('hidden', state.viz !== 'donut');
@@ -1210,25 +1156,7 @@
   function getMetricVal(step) {
     if (state.metric === 'uncached') return step.uncachedTokens || 0;
     if (state.metric === 'output') return (step.outputTokens || 0) + (step.thinkingTokens || 0);
-    if (state.metric === 'speed') return step.tokPerSec || 0;
-    if (state.metric === 'cache') return step.cacheHitRatio || 0;
     return step.promptTokens || 0;
-  }
-
-  function formatMetricAxis(val) {
-    if (state.metric === 'speed') return `${Math.round(val)}`;
-    if (state.metric === 'cache') return `${Math.round(val)}%`;
-    return fmtTok(val);
-  }
-
-  function formatMetricTooltip(step, val) {
-    if (state.metric === 'speed') {
-      return `Step #${step.stepIndex} · ${val > 0 ? `${val} tok/s` : '--'} (Out ${fmtTok(step.outputTokens)})`;
-    }
-    if (state.metric === 'cache') {
-      return `Step #${step.stepIndex} · Cache ${val}% (${fmtTok(step.cachedTokens)} / ${fmtTok(step.promptTokens)})`;
-    }
-    return `Step #${step.stepIndex} · ${fmtTok(val)} (${fmtDelta(step.deltaTokens)})`;
   }
 
   function renderTimeline(snap) {
@@ -1249,26 +1177,17 @@
     const plotW = Math.max(40, width - padL - padR);
     const plotH = height - padT - padB;
     const vals = steps.map(getMetricVal);
-    const maxVal = state.metric === 'cache' ? 100 : Math.max(...vals, state.metric === 'speed' ? 50 : 100);
+    const maxVal = Math.max(...vals, 100);
     const xOf = (i) => (steps.length === 1 ? padL + plotW / 2 : padL + (i / (steps.length - 1)) * plotW);
     const yOf = (v) => padT + plotH - (Math.max(0, v) / maxVal) * plotH;
     const pts = steps.map((s, i) => `${xOf(i).toFixed(1)},${yOf(vals[i]).toFixed(1)}`);
     const areaPts = `${xOf(0).toFixed(1)},${(padT + plotH).toFixed(1)} ${pts.join(' ')} ${xOf(steps.length - 1).toFixed(1)},${(padT + plotH).toFixed(1)}`;
-    const strokeColor =
-      state.metric === 'uncached'
-        ? 'var(--c-amber)'
-        : state.metric === 'output'
-          ? 'var(--c-purple)'
-          : state.metric === 'speed'
-            ? 'var(--c-cyan)'
-            : state.metric === 'cache'
-              ? 'var(--c-emerald)'
-              : 'var(--c-blue)';
+    const strokeColor = state.metric === 'uncached' ? 'var(--c-amber)' : state.metric === 'output' ? 'var(--c-purple)' : 'var(--c-blue)';
 
     const grid = [0, 0.5, 1]
       .map((f) => {
         const y = (padT + plotH * (1 - f)).toFixed(1);
-        return `<line x1="${padL}" y1="${y}" x2="${width - padR}" y2="${y}" stroke="var(--xr-grid)" stroke-dasharray="2 3"/><text x="${padL - 5}" y="${Number(y) + 3}" text-anchor="end" fill="var(--xr-axis)" font-size="10" font-family="var(--xr-mono)">${esc(formatMetricAxis(maxVal * f))}</text>`;
+        return `<line x1="${padL}" y1="${y}" x2="${width - padR}" y2="${y}" stroke="var(--xr-grid)" stroke-dasharray="2 3"/><text x="${padL - 5}" y="${Number(y) + 3}" text-anchor="end" fill="var(--xr-axis)" font-size="10" font-family="var(--xr-mono)">${esc(fmtTok(maxVal * f))}</text>`;
       })
       .join('');
 
@@ -1290,7 +1209,7 @@
         const xLbl = i === 0 || i === steps.length - 1 || i % Math.max(1, Math.ceil(steps.length / 8)) === 0
           ? `<text x="${cx}" y="${height - 6}" text-anchor="middle" fill="var(--xr-axis)" font-size="9.5" font-family="var(--xr-mono)">#${s.stepIndex}</text>`
           : '';
-        return `${xLbl}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${strokeColor}" stroke-width="${sel ? 2 : 1.2}" data-select-step="${s.stepIndex}" style="cursor:pointer"><title>${esc(formatMetricTooltip(s, vals[i]))}</title></circle>`;
+        return `${xLbl}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${strokeColor}" stroke-width="${sel ? 2 : 1.2}" data-select-step="${s.stepIndex}" style="cursor:pointer"><title>Step #${s.stepIndex} · ${fmtTok(vals[i])} (${fmtDelta(s.deltaTokens)})</title></circle>`;
       })
       .join('');
 
@@ -1321,10 +1240,8 @@
             </div>
             <div class="step-row-meta">
               <span>${esc(s.modelLabel || '')}</span>
-              ${s.tokPerSec > 0 ? `<span class="tag tag-speed num">${s.tokPerSec} tok/s</span>` : ''}
-              <span class="tag ${s.cacheHitRatio >= 80 ? 'tag-loaded' : s.cacheHitRatio >= 45 ? 'tag-warn' : 'tag-crit'} num">Cache ${s.cacheHitRatio}%</span>
+              <span>Cache ${s.cacheHitRatio}%</span>
               <span>Out ${fmtTok(s.outputTokens)}</span>
-              ${s.ttftSec > 0 ? `<span class="num">TTFT ${s.ttftSec.toFixed(1)}s</span>` : ''}
               ${s.toolCalls.length ? `<span>· ${s.toolCalls.length} tools</span>` : ''}
               ${s.compacted ? `<span class="tag tag-warn">Compacted</span>` : ''}
             </div>
@@ -1355,9 +1272,9 @@
       $('br-detail-body').innerHTML = `
         <div class="mini-kpi-row">
           <div class="mini-kpi"><span class="muted-xs">Prompt</span><strong class="num">${fmtTok(sel.promptTokens)}</strong></div>
-          <div class="mini-kpi"><span class="muted-xs">Cache (${sel.cacheHitRatio}%)</span><strong class="num ${sel.cacheHitRatio >= 80 ? 'c-emerald' : sel.cacheHitRatio >= 45 ? 'c-amber' : 'c-red'}">${fmtTok(sel.cachedTokens)} / ${fmtTok(sel.uncachedTokens)}</strong></div>
-          <div class="mini-kpi"><span class="muted-xs">Speed / TTFT</span><strong class="num c-cyan">${sel.tokPerSec > 0 ? `${sel.tokPerSec} tok/s` : '--'}${sel.ttftSec > 0 ? ` · ${sel.ttftSec.toFixed(1)}s` : ''}</strong></div>
-          <div class="mini-kpi"><span class="muted-xs">Out / Δ Prev</span><strong class="num">${fmtTok(sel.outputTokens)} <span class="${sel.deltaTokens > 0 ? 'delta-up' : sel.deltaTokens < 0 ? 'delta-down' : ''}">(${fmtDelta(sel.deltaTokens)})</span></strong></div>
+          <div class="mini-kpi"><span class="muted-xs">Cache / New</span><strong class="num">${fmtTok(sel.cachedTokens)} / ${fmtTok(sel.uncachedTokens)}</strong></div>
+          <div class="mini-kpi"><span class="muted-xs">Out / Think</span><strong class="num">${fmtTok(sel.outputTokens)} / ${fmtTok(sel.thinkingTokens)}</strong></div>
+          <div class="mini-kpi"><span class="muted-xs">Δ vs Prev</span><strong class="num ${sel.deltaTokens > 0 ? 'delta-up' : sel.deltaTokens < 0 ? 'delta-down' : ''}">${fmtDelta(sel.deltaTokens)}</strong></div>
         </div>
         <div><div class="card-title" style="margin-bottom:5px">${state.lang === 'en' ? 'Group Diff' : '分组 Token Diff'}</div>${diffHtml}</div>
         <div><div class="card-title" style="margin-bottom:4px">${state.lang === 'en' ? 'Tool Calls' : '触发的工具调用'}</div>${tcHtml}</div>
