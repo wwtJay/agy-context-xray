@@ -1,0 +1,12 @@
+{
+  "name": "agy-context-xray",
+  "displayName": "Context X-Ray",
+  "version": "1.0.0",
+  "description": "Zero-overhead, read-only dsh-context-style context window inspector for Antigravity Desktop: real DB breakdown, treemap, step-by-step diff browser, Rules/Skills/MCP audit, multi-agent trace, cross-session insights, and local health diagnostics.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开 Context X-Ray 面板查看当前会话的上下文分布与缓存效率",
+    "分析当前会话中最占上下文的工具调用与膨胀热点",
+    "审计当前工作区的 Rules、Skills 和 MCP 工具 Schema 体积"
+  ]
+}

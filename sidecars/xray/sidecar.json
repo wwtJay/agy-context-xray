@@ -1,0 +1,26 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "always",
+  "display_name": "Context X-Ray",
+  "description": "Zero-overhead dsh-context-style context window inspector: real DB breakdown, treemap, step diff browser, Rules/Skills/MCP audit, multi-agent trace, and cross-session insights.",
+  "has_web_ui": true,
+  "agent_permissions": {
+    "allows_user_interactions": false
+  },
+  "ui_config": {
+    "display_name": "Context X-Ray",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "Context X-Ray"
+      },
+      {
+        "path": "/full",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_SIDEBAR",
+        "title": "Context X-Ray"
+      }
+    ]
+  }
+}

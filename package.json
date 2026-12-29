@@ -1,0 +1,15 @@
+{
+  "name": "agy-context-xray",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Zero-overhead native Antigravity Desktop Sidecar plugin for dsh-context-style context inspection, diff browsing, customization auditing, multi-agent tracing, and local diagnostics.",
+  "engines": {
+    "node": ">=22.4.0"
+  },
+  "scripts": {
+    "start": "node sidecars/xray/main.mjs",
+    "preview": "node sidecars/xray/main.mjs --standalone --port 4319",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "license": "MIT"
+}
