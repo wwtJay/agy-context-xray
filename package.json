@@ -9,8 +9,6 @@
   "scripts": {
     "start": "node sidecars/xray/main.mjs",
     "preview": "node sidecars/xray/main.mjs --standalone --port 4319",
-    "hud": "powershell -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File hud/composer-hud.ps1",
-    "hud:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File hud/composer-hud.ps1 -Stop",
     "test": "node --test tests/*.test.mjs"
   },
   "license": "MIT"

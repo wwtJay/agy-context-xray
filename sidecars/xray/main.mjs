@@ -18,7 +18,6 @@ import {
   resolveConversationAppData,
 } from './lib/analyzer.mjs';
 import { collectCrossSessionInsights, collectRecentSessionsList } from './lib/insights.mjs';
-import { collectLiveHudTelemetry } from './lib/telemetry.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = join(__dirname, 'web');
@@ -140,16 +139,6 @@ export function handleInsightsRequest(data = {}, { explicitAppData = '' } = {}) 
   return collectCrossSessionInsights({ explicitAppData, maxSessions, force, range, from, to, date });
 }
 
-export function handleTelemetryRequest(data = {}, { hostConversationId = '', explicitAppData = '' } = {}) {
-  const requestedConv = typeof data.conversationId === 'string' ? data.conversationId.trim() : '';
-  const includeSubagents = data.includeSubagents === '1' || data.includeSubagents === 'true';
-  return collectLiveHudTelemetry({
-    explicitAppData,
-    conversationId: requestedConv || hostConversationId || '',
-    includeSubagents,
-  });
-}
-
 /**
  * Create a standalone HTTP server (used for `--standalone` local preview and automated tests).
  */
@@ -201,13 +190,6 @@ export function createStandaloneServer({ explicitAppData = '' } = {}) {
 
       if (pathname === '/api/insights') {
         const payload = handleInsightsRequest(params, { explicitAppData });
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', ...NO_STORE });
-        res.end(JSON.stringify(payload));
-        return;
-      }
-
-      if (pathname === '/api/telemetry') {
-        const payload = handleTelemetryRequest(params, { explicitAppData });
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', ...NO_STORE });
         res.end(JSON.stringify(payload));
         return;
@@ -272,12 +254,6 @@ async function boot() {
       app.api('/api/sessions', (data) => handleSessionsRequest(data), 'GET');
 
       app.api('/api/insights', (data) => handleInsightsRequest(data), 'GET');
-
-      app.api(
-        '/api/telemetry',
-        (data) => handleTelemetryRequest(data, { hostConversationId: app.config?.conversationId || '' }),
-        'GET'
-      );
 
       app.run();
       return;

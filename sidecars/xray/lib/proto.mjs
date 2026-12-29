@@ -433,16 +433,10 @@ export function extractStepMetaFromGenMetadataBlob(blob) {
     }
   }
 
-  const decodeDurationSec = (m) => {
-    const sec = protoNum(m, 1, 0);
-    const nanos = protoNum(m, 2, 0);
-    if (sec <= 0 && nanos <= 0) return 0;
-    return Number((sec + nanos / 1e9).toFixed(3));
-  };
   const ttftMap = protoNested(cm, 11);
   const streamMap = protoNested(cm, 12);
-  const ttftSec = decodeDurationSec(ttftMap);
-  const streamSec = decodeDurationSec(streamMap);
+  const ttftSec = protoNum(ttftMap, 1, 0);
+  const streamSec = protoNum(streamMap, 1, 0);
 
   const rawModel = protoText(cm, 19);
   const rawLabel = protoText(cm, 21);
@@ -602,8 +596,6 @@ export function loadConversationDbMeta(dbPath) {
               ...item,
               usage: item.usage || prev?.usage || null,
               context: item.context || prev?.context || null,
-              ttftSec: item.ttftSec || prev?.ttftSec || 0,
-              streamSec: item.streamSec || prev?.streamSec || 0,
               modelSlug: item.modelSlug || prev?.modelSlug || '',
               modelLabel: item.modelLabel || prev?.modelLabel || '',
             });

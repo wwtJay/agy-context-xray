@@ -199,12 +199,8 @@ test('analyzeConversation combines host DB breakdown, step diffs, compactions, s
     assert.equal(snap.compaction.count, 1);
     assert.equal(snap.compaction.totalSavedTokens, 12000);
 
-    // Per-step browser & group diff + speed telemetry
+    // Per-step browser & group diff
     assert.equal(snap.details.stepBrowser.length, 3);
-    assert.ok(snap.speed.latestTokPerSec > 0);
-    assert.ok(snap.speed.avgTokPerSec > 0);
-    const step1 = snap.details.stepBrowser[0];
-    assert.ok(step1.tokPerSec > 0);
     const step6 = snap.details.stepBrowser[2];
     assert.equal(step6.stepIndex, 6);
     assert.equal(step6.compacted, true);
@@ -267,12 +263,6 @@ test('standalone HTTP server serves dual pages, ETag short-circuiting, sessions,
     const ins = await (await fetch(`${base}/api/insights?force=1`)).json();
     assert.equal(ins.heatmap.days.length, 364);
     assert.ok(ins.models.length >= 1);
-
-    const tele = await (await fetch(`${base}/api/telemetry?conversationId=${fx.convId}`)).json();
-    assert.equal(tele.found, true);
-    assert.equal(tele.conversationId, fx.convId);
-    assert.ok(tele.latestTokPerSec > 0);
-    assert.equal(tele.lastCacheHitRatio, 80);
   } finally {
     server.close();
     fs.rmSync(fx.root, { recursive: true, force: true });
