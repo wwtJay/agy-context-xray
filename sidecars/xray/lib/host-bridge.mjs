@@ -591,7 +591,7 @@ export function startComposerBridge(options = {}) {
       status.telemetryError = null;
       status.lastError = portInfo
         ? 'Antigravity main window is not ready yet'
-        : 'DevToolsActivePort not found';
+        : 'DevToolsActivePort not found — host CDP is disabled. Run "node tools/enable-host-cdp.mjs", then fully restart Antigravity.';
       persistStatus();
       if (opts.hostGoneMs > 0 && tickAt - noHostSince >= opts.hostGoneMs) {
         stopReason = 'host-gone';
