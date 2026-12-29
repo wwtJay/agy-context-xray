@@ -18,6 +18,7 @@ import {
   resolveConversationAppData,
 } from './lib/analyzer.mjs';
 import { collectCrossSessionInsights, collectRecentSessionsList } from './lib/insights.mjs';
+import { readBridgeStatus, startComposerBridge } from './lib/host-bridge.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = join(__dirname, 'web');
@@ -195,6 +196,12 @@ export function createStandaloneServer({ explicitAppData = '' } = {}) {
         return;
       }
 
+      if (pathname === '/api/bridge-status') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', ...NO_STORE });
+        res.end(JSON.stringify(readBridgeStatus()));
+        return;
+      }
+
       res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ error: 'Not found' }));
     } catch (err) {
@@ -224,6 +231,7 @@ async function boot() {
     if (sdk?.SidecarApp && sdk?.Response) {
       const { SidecarApp, Response } = sdk;
       const app = new SidecarApp();
+      let composerBridge = null;
 
       app.page('/', () => new Response(renderPageHtml('aux'), {
         contentType: 'text/html; charset=utf-8',
@@ -255,7 +263,25 @@ async function boot() {
 
       app.api('/api/insights', (data) => handleInsightsRequest(data), 'GET');
 
-      app.run();
+      app.api('/api/bridge-status', () => {
+        const disk = readBridgeStatus();
+        const own = composerBridge?.status() || null;
+        if (own?.active) {
+          return { ...disk, running: true, disabled: false, status: own, owner: { pid: process.pid, kind: own.kind } };
+        }
+        return { ...disk, controller: own };
+      }, 'GET');
+
+      await app.run();
+      if (process.env.XRAY_COMPOSER_BAR !== '0' && process.env.XRAY_COMPOSER_BAR_AUTO !== '0') {
+        composerBridge = startComposerBridge({
+          kind: 'sidecar',
+          hostConversationId: app.config?.conversationId || '',
+          log: process.env.XRAY_BRIDGE_DEBUG === '1'
+            ? (msg) => console.error(`[Context X-Ray][composer-bar] ${msg}`)
+            : null,
+        });
+      }
       return;
     }
   }

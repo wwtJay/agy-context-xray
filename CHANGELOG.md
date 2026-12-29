@@ -4,6 +4,33 @@
 
 ---
 
+## v1.1.0 — 原生输入框正下方 Token 速度 / 缓存命中率状态条 (2026-12-29)
+
+### 功能目标
+- 保留 `elvisc06/antigravity-context-viewer` 的「在原生聊天输入框正下方显示 Token 速度与缓存命中率」体验，但按用户要求只保留这两项指标，作为 Context X-Ray 内置的极简状态条，不再加载 AGY-Context 的重型面板。
+- 按用户明确授权，通过未公开的本机 `DevToolsActivePort` CDP 对宿主主窗口做运行时 DOM 注入；**不修改 `app.asar`、不写宿主文件或数据库、不改语言服务二进制**。
+
+### 实现内容
+- **`sidecars/xray/lib/live-telemetry.mjs`**：
+  - 通过本机回环只读 `GetCascadeTrajectoryGeneratorMetadata` 获取每条生成的 `usage`、`timeToFirstToken`、`streamingDuration`。
+  - 从 `ANTIGRAVITY_LS_ADDRESS` / `ANTIGRAVITY_CSRF_TOKEN`（Sidecar 环境）或 `~/.gemini/antigravity/daemon/hub_*.json` 发现当前语言服务；仅接受 `127.0.0.1` / `localhost` / `::1`，不发送凭据到任何外部地址。
+  - 精确速度 = `outputTokens / streamingDuration`（含思考与正文）；会话缓存命中率 = `ΣcacheReadTokens / Σ(inputTokens + cacheWriteTokens + cacheReadTokens)`，均为会话级加权口径。
+  - `GeneratorMetadataLedger` 首次读取完整快照，之后只拉取 `totalCount - 1` 起始的末尾/新增记录；替换仍在变化的末条记录时先扣除旧贡献避免累计重复，每 30 秒或异常时自动全量校准。若生成中元数据提供中间输出量，则用滑动 EMA 估算实时速度，最终完成后切换到精确值。
+- **`sidecars/xray/host/composer-bar.js`**：
+  - 自包含、幂等、零依赖的 DOM 注入脚本；将状态条直接插在 `.surface-composer` 之后（`[data-testid="agent-input-box"]` 内），与输入框同宽居中，不改变原生输入框结构。
+  - 仅显示 `tok/s` 与 `缓存命中 %`（非中文界面自动切为英文 `Cache hit`），悬停 tooltip 提供 Token 数、耗时、TTFT、模型与缓存读取明细。
+  - 使用宿主主题 CSS 变量（`--muted-foreground` / `--foreground` / `--border`），650ms 轻量心跳自动补挂被 React 移除的状态条；点击不抢输入框焦点。
+- **`sidecars/xray/lib/host-bridge.mjs` + `composer-bridge-cli.mjs`**：
+  - 读取 `%APPDATA%\Antigravity\DevToolsActivePort` → `/json/list` → 仅选择回环 Antigravity 主窗口的 CDP page target；校验 WebSocket 必须为同端口 `ws://…/devtools/page/…`。
+  - 每 650ms 推送轻量速度/缓存快照；页面刷新、会话切换、宿主重启后自动重新注入；DOM 状态条缺失时自动重注脚本。
+  - 单实例锁 + 禁用标记 + 状态文件：位于 `sidecar_data/agy-context-xray/xray/composer-bridge.*`；CLI 提供 `attach`（分离后台进程/热启用）、`detach`（移除 DOM 并禁用）、`status`（含 DOM 实测探头）、`run`。
+  - 原生 Sidecar 启动后自动接入（`XRAY_COMPOSER_BAR=0` 可关闭）；若独立桥接进程已持有锁则自动跳过，避免重复注入。
+- **`sidecars/xray/main.mjs`**：新增 `/api/bridge-status` 健康/状态端点，并在 Native Sidecar 模式自动启动桥接控制器。
+- **测试**：新增 `tests/live-telemetry.test.mjs`、`tests/host-bridge.test.mjs`，覆盖时长解析、流式速度/加权缓存命中口径、增量尾更新/替换/重置、实时估算切换、回环 origin/CDP 目标过滤、锁定互斥、注入表达式求值等；全套 **30/30 通过**。
+- **实机验证**：在 Antigravity 2.43.1 原生窗口（1177×810，深色，zh-CN）注入成功：状态条与输入框同宽（768px）、位于 `.surface-composer` 正下方 4px，显示 `153 tok/s · 缓存命中 94%`（与原始会话 RPC 数值 518 tok / 3.3757s、34,862,111 / 37,102,148 一致）；切换会话、发送真实测试消息（`309 tok/s`）、刷新页面后均自动更新/重新挂载。
+
+---
+
 ## v0.4.1 — 移除外部悬浮条与 v0.4.0 测速实验功能，回退至纯净 v0.3.0 基线 (2026-12-29)
 
 ### 变更说明
