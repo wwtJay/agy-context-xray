@@ -338,22 +338,36 @@
               <div id="viz-treemap" class="treemap-wrap hidden"></div>
               <div id="viz-grid" class="cell-grid hidden"></div>
 
-              <div class="mini-kpi-row">
+              <div class="mini-kpi-row mini-kpi-6">
+                <div class="mini-kpi" id="kpi-speed-tile">
+                  <span class="muted-xs" data-i18n="kpi.speed">输出速度</span>
+                  <strong id="kpi-speed" class="num">--</strong>
+                  <span id="kpi-speed-sub" class="mini-kpi-sub num">--</span>
+                </div>
                 <div class="mini-kpi">
-                  <span class="muted-xs" data-i18n="kpi.free">剩余可用</span>
-                  <strong id="kpi-free" class="num">--</strong>
+                  <span class="muted-xs" data-i18n="kpi.ttft">首字延迟</span>
+                  <strong id="kpi-ttft" class="num">--</strong>
+                  <span id="kpi-ttft-sub" class="mini-kpi-sub num">--</span>
                 </div>
                 <div class="mini-kpi">
                   <span class="muted-xs" data-i18n="kpi.lastCache">最新缓存</span>
                   <strong id="kpi-last-cache" class="num">--</strong>
+                  <span id="kpi-last-cache-sub" class="mini-kpi-sub num">--</span>
                 </div>
                 <div class="mini-kpi">
                   <span class="muted-xs" data-i18n="kpi.sessCache">会话累计缓存</span>
                   <strong id="kpi-sess-cache" class="num">--</strong>
+                  <span id="kpi-sess-cache-sub" class="mini-kpi-sub num">--</span>
+                </div>
+                <div class="mini-kpi">
+                  <span class="muted-xs" data-i18n="kpi.free">剩余可用</span>
+                  <strong id="kpi-free" class="num">--</strong>
+                  <span id="kpi-free-sub" class="mini-kpi-sub num">--</span>
                 </div>
                 <div class="mini-kpi">
                   <span class="muted-xs" data-i18n="kpi.compaction">压缩释放</span>
                   <strong id="kpi-compaction" class="num">--</strong>
+                  <span id="kpi-compaction-sub" class="mini-kpi-sub num">--</span>
                 </div>
               </div>
             </div>
@@ -378,6 +392,8 @@
                   <button type="button" class="seg-item on" data-metric="prompt" data-i18n="metric.prompt">总占用</button>
                   <button type="button" class="seg-item" data-metric="uncached" data-i18n="metric.uncached">新增输入</button>
                   <button type="button" class="seg-item" data-metric="output" data-i18n="metric.output">输出/思考</button>
+                  <button type="button" class="seg-item" data-metric="speed" data-i18n="metric.speed">速度 tok/s</button>
+                  <button type="button" class="seg-item" data-metric="cache" data-i18n="metric.cache">缓存命中 %</button>
                 </div>
                 <div class="zoom-row">
                   <button type="button" id="zoom-out" class="chip-btn">-</button>
