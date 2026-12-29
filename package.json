@@ -1,6 +1,6 @@
 {
   "name": "agy-context-xray",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "type": "module",
   "description": "Zero-overhead native Antigravity Desktop Sidecar plugin for context inspection, diff browsing, customization auditing, multi-agent tracing, local diagnostics, and an under-composer token speed / cache hit status bar.",
   "engines": {
@@ -13,6 +13,9 @@
     "bridge:attach": "node sidecars/xray/composer-bridge-cli.mjs attach",
     "bridge:detach": "node sidecars/xray/composer-bridge-cli.mjs detach",
     "bridge:status": "node sidecars/xray/composer-bridge-cli.mjs status",
+    "host:enable-cdp": "node tools/enable-host-cdp.mjs",
+    "host:check-cdp": "node tools/enable-host-cdp.mjs --check",
+    "host:restore-asar": "node tools/enable-host-cdp.mjs --restore",
     "test": "node --test tests/*.test.mjs"
   },
   "license": "MIT"

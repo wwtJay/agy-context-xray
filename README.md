@@ -1,6 +1,6 @@
 # Context X-Ray (`agy-context-xray`)
 
-面向 **Google Antigravity 桌面 App** 的本地、零额度上下文洞察插件。除 `dsh-context` 风格的全局洞察仪表盘与单会话透视外，v1.1.0 起在**原生聊天输入框正下方**直接嵌入一条极简状态条，只显示两项指标：
+面向 **Google Antigravity 桌面 App** 的本地、零额度上下文洞察插件。除 `dsh-context` 风格的全局洞察仪表盘与单会话透视外，v1.1.x 起在**原生聊天输入框正下方**直接嵌入一条极简状态条，只显示两项指标：
 
 ```text
 ⚡ 153 tok/s   │   缓存命中 94%
@@ -10,13 +10,13 @@
 
 - **0 LLM 调用 / 0 额外额度**：所有指标均来自本机只读数据（`conversations/<uuid>.db`、`transcript_full.jsonl` 与宿主本机语言服务的生成元数据），不发起模型请求。
 - **0 Prompt 注入开销**：不包含 `rules/`、`skills/`、`mcp_config.json` 或 `hooks.json`，不向对话系统提示词增加任何 Token，也不阻塞 Agent 执行循环。
-- **不修改 `app.asar`**：v1.1.0 的原生输入框下方状态条仅通过本机 `DevToolsActivePort` 上的 CDP 在宿主主窗口**运行时注入 DOM**；不写 `app.asar`、不替换宿主资源、不修改语言服务二进制文件、不碰宿主数据库。本机回环之外的地址一律拒绝。
+- **持久化回环 CDP 启动补丁（v1.1.1）**：Antigravity 只有在带 `--remote-debugging-port=0` 启动时才会写入 `DevToolsActivePort`；普通重启（直接启动 exe、Windows 搜索、开机自启等不带该参数）会让调试端口消失。`tools/enable-host-cdp.mjs` 会在 `resources/app.asar` 的 `dist/main.js` 开头幂等追加约 480 字节启动引导：若未指定 `remote-debugging-port`，则以 `remote-debugging-port=0` + `remote-debugging-address=127.0.0.1` 启动。其余 packed 文件保持原相对字节不变；首次修改前自动备份为 `resources/app.asar.pre-xray.bak`，可用 `npm run host:restore-asar` 还原。状态条 DOM 仍只在运行时注入，不修改语言服务/数据库。Antigravity 升级覆盖 `app.asar` 后需重新执行一次 `npm run host:enable-cdp`。
 - **WAL 安全只读**：读取 `conversations/<uuid>.db` 时严格使用 `{ readOnly: true }`，遇到无 `-shm` 的非空 `-wal` 自动跳过并平滑回退至 `transcript_full.jsonl`，绝不锁定或污染主程序数据库。
 - **零外部依赖**：纯 Node.js（>= 22.4，内置 `node:sqlite`、`node:test` 与全局 `WebSocket`）+ 原生 HTML/CSS/SVG，无需 `npm install`。
 
 ## 功能特性
 
-### 0. 原生输入框下方状态条（v1.1.0）
+### 0. 原生输入框下方状态条（v1.1.x）
 
 - **挂载位置**：直接插入原生输入框 `.surface-composer` 的正下方（仍在 `[data-testid="agent-input-box"]` 内、与输入框同宽居中），不占用 Context X-Ray 侧栏，不改变原生输入框结构与快捷键。
 - **仅显示两项**：
@@ -30,6 +30,7 @@
   - `npm run bridge:status`：同时打印桥接状态与宿主 DOM 中的实际状态条；
   - `npm run bridge:detach`：写入禁用标记并立即移除已注入的 DOM 状态条；下次 `attach` 恢复；
   - 也可设置环境变量 `XRAY_COMPOSER_BAR=0` 禁止侧车自动启动桥接。
+  - 首次安装或 Antigravity 升级后执行 `npm run host:enable-cdp`（需先完全退出 Antigravity），之后无论以何种方式重启 Antigravity 都会自动写入 `DevToolsActivePort` 并由 Sidecar 自动挂载状态条。
 
 ### 1. 全局上下文洞察（Bento 仪表盘，`/full`）
 
@@ -58,9 +59,19 @@ npm run preview
 npm run bridge:status
 npm run bridge:attach
 npm run bridge:detach
+npm run host:check-cdp
+npm run host:enable-cdp
+npm run host:restore-asar
 ```
 
 桥接状态与快照保存在 `~/.gemini/antigravity/sidecar_data/agy-context-xray/xray/composer-bridge.{lock,status}.json`（只含 PID、目标会话、速度/缓存摘要，不含任何 Token 或凭据）。
+
+## 重启后状态条消失的排查
+
+1. 运行 `npm run host:check-cdp`。若 `patched: false`，说明当前 `app.asar` 未带持久化调试端口引导（常见于 Antigravity 自动升级覆盖了 `app.asar`，或使用了未加参数的普通启动方式）。
+2. 完全退出 Antigravity（包括系统托盘），运行 `npm run host:enable-cdp`，再正常启动 Antigravity 即可；之后无需再带参数或手动 `attach`。
+3. 运行 `npm run bridge:status` 确认 `lock.kind` 与 `status.phase`；正常应为 `sidecar` / `injected`，且 `probe.targets[].bars[]` 有 `speed` 与 `cache` 字段。
+4. 若曾执行过 `bridge:detach`，运行 `npm run bridge:attach` 清除禁用标记并恢复。
 
 ## 安装到 Antigravity 桌面 App
 

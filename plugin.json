@@ -1,7 +1,7 @@
 {
   "name": "agy-context-xray",
   "displayName": "Context X-Ray",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Zero-overhead context window inspector for Antigravity Desktop with real DB breakdown, treemap, step-by-step diff browser, Rules/Skills/MCP audit, multi-agent trace, cross-session insights, local diagnostics, and a native under-composer token speed / cache hit status bar.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

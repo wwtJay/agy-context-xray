@@ -4,6 +4,27 @@
 
 ---
 
+## v1.1.1 — 修复普通重启后原生状态条消失（持久化宿主动态调试端口）(2026-12-29)
+
+### 根因
+- Antigravity 主进程仅在命令行带 `--remote-debugging-port` 时才写 `DevToolsActivePort`；其 `dist/main.js` 甚至会在检测到无该参数时主动删除残留端口文件。
+- `v1.1.0` 的 Sidecar 自动桥接本身正常（22:05 普通重启后已由新版 Sidecar 持有锁并运行），但宿主主进程命令行不含调试参数，`DevToolsActivePort` 缺失，桥接只能停在 `waiting-host / DevToolsActivePort not found`，因此状态条无法注入。
+- 22:05 启动日志显示主进程命令行为 `"E:\ai\antigravity\Antigravity.exe"`（无参数）；仅修改开始菜单快捷方式参数无法覆盖直接启动 exe、Windows 搜索等启动方式。
+
+### 修复
+- 新增 `tools/enable-host-cdp.mjs`（命令 `npm run host:enable-cdp` / `host:check-cdp` / `host:restore-asar`）：
+  - 读取并验证 `resources/app.asar` 头部，在 `dist/main.js` 的 `"use strict"` 后幂等插入约 480 字节 bootstrap：无 `remote-debugging-port` 时调用 `app.commandLine.appendSwitch("remote-debugging-port", "0")` 与 `appendSwitch("remote-debugging-address", "127.0.0.1")`，放在 `requestSingleInstanceLock` 与端口清理逻辑之前。
+  - 不改动既有 packed 文件数据区；将新 `dist/main.js` 追加到数据区尾部，仅更新其 header `offset` / `size` / SHA-256 integrity，重建头部并完整校验临时归档后再原子替换；首次修改前备份为 `resources/app.asar.pre-xray.bak`。
+  - 自带 `--check` 与 `--restore`；Antigravity 升级替换 `app.asar` 后重新执行一次即可。
+- 实机验证：
+  - 关闭 Antigravity 后对 `E:\ai\antigravity\resources\app.asar` 应用补丁（新增 485 字节，main 50042 → 50527 字节，备份 11,288,863 字节）；
+  - 以**无任何参数**直接启动 `Antigravity.exe`，主进程命令行仍为 `"E:\ai\antigravity\Antigravity.exe"`，但 `DevToolsActivePort` 正常生成，动态回环端口 `57521` 可连接；
+  - 新版 Sidecar 自动接管（`lock.kind = sidecar`、`phase = injected`、`attached = 1`），首页新对话输入框下方先显示占位条；打开最近会话后正常显示 `311 tok/s · 缓存命中 0%`，与 `.surface-composer` 同宽 768px、间距 4px；
+  - 对应 `tests` 30/30 仍全部通过。
+- 文档/状态提示更新：`host-bridge` 在缺失端口时提示运行 `node tools/enable-host-cdp.mjs` 并完全重启；README 增加「重启后状态条消失的排查」。
+
+---
+
 ## v1.1.0 — 原生输入框正下方 Token 速度 / 缓存命中率状态条 (2026-12-29)
 
 ### 功能目标
