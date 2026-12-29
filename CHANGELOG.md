@@ -4,6 +4,29 @@
 
 ---
 
+## v0.4.0 — 实时 Token 速度 / 缓存命中遥测内核 + Windows 零侵入对话栏透明悬浮条 (2026-12-29)
+
+### 架构设计
+- 在严格恪守「零 `app.asar` 补丁 / 零 CDP 注入 / 零额度消耗」的前提下，采用 **双层零侵入方案** 实现「模型选择右侧、权限选择左侧」的实时 `tok/s` 与缓存命中率展示：
+  1. **共享只读遥测内核** (`sidecars/xray/lib/telemetry.mjs`)：同时驱动 Sidecar 插件 API (`/api/telemetry`、`/api/context`) 与外部桌面悬浮条。
+  2. **Windows 原生透明悬浮条** (`hud/`)：通过公开 Win32 窗口 API 自动跟踪 Antigravity 窗口焦点与边界，支持拖动/方向键逐像素校准后锁定鼠标穿透 (`WS_EX_TRANSPARENT`)，视觉无缝融入对话输入框空位。
+
+### 改进内容
+- **毫秒级耗时解码与速度算法升级**：
+  - `sidecars/xray/lib/proto.mjs` 新增 protobuf `google.protobuf.Duration` 的 `nanos` 字段解码（修复 1 秒内高速生成被截断为 0 的问题），并在合并多条 `gen_metadata` 记录时保留有效 `ttftSec`/`streamSec`。
+  - `sidecars/xray/lib/telemetry.mjs` 实现三级测速优先级（`host_db` 精确流式耗时 → 排除人类 `USER_INPUT` 等待与 1s ISO 量化尖峰的机器步骤差 → 尾部 `mtime`），并加入最近 5 轮加权滚动平滑（`displayTokPerSec`）及主会话优先（自动跳过后台 Subagent）机制。
+- **插件前端速度与缓存深度增强**：
+  - 单会话「上下文透视」KPI 升级为 6 项：新增 **输出速度（含均值/峰值）**、**首字延迟 (TTFT)**，并为最新/累计缓存命中率增加红黄绿分级着色。
+  - 「浏览器 & Diff」时间线新增 **`速度 tok/s`** 与 **`缓存命中 %`** 两条曲线，逐轮列表与步骤详情补充单步 `tok/s`、TTFT 与缓存着色标签。
+  - 全局洞察会话卡片底部新增 `tok/s · 缓存命中 %` 遥测条。
+- **Windows 零侵入透明悬浮条 (`hud/`)**：
+  - `hud/telemetry-bridge.mjs`：单常驻后台 Node.js 只读管道进程，按需输出变更 JSON 行，避免周期性创建子进程开销。
+  - `hud/composer-hud.ps1`：纯原生 WPF + C# Win32/DWM/DPI 缩放适配 + 无死锁并发队列 + 系统托盘菜单 + 全局快捷键（`Ctrl+Alt+X` 解锁/锁定穿透、`Ctrl+Alt+H` 显隐）+ `%LOCALAPPDATA%\agy-context-xray\hud-config.json` 锚点持久化 + 单实例互斥锁 + `-DryRun` 自动化自检。
+  - `hud/start-hud.vbs` / `hud/stop-hud.cmd` / `hud/README.md` 与 `npm run hud` / `npm run hud:stop`。
+- **测试覆盖**：新增 `tests/telemetry.test.mjs` 与 `/api/telemetry` 端到端测试，全部 **16/16 单元测试通过**，HUD `-DryRun` 验证通过。
+
+---
+
 ## v0.3.0 — 自定义日期选择器、宿主 CSS 变量隔离与布局重构 (2026-12-29)
 
 ### 问题定位
