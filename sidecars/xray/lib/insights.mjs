@@ -566,11 +566,6 @@ function parseSessionRich(appData, convId) {
     timing.toolArgsMs +
     timing.toolExecMs +
     timing.otherMs;
-  const sessionGenMs = timing.modelThinkMs + timing.modelReplyMs + timing.toolArgsMs;
-  const outputTokPerSec =
-    sumOutput > 0 && sessionGenMs >= 200
-      ? Math.max(1, Math.min(9999, Math.round((sumOutput / sessionGenMs) * 1000)))
-      : 0;
 
   const data = {
     conversationId: convId,
@@ -595,7 +590,6 @@ function parseSessionRich(appData, convId) {
     estimatedCostUsd: Number(sumCostUsd.toFixed(4)),
     hasPricedTurn,
     cacheHitRatio: totalInput > 0 ? Number(((sumCacheRead / totalInput) * 100).toFixed(2)) : 0,
-    outputTokPerSec,
     isSubagent,
     parentConversationId,
     subagentRole,
@@ -655,7 +649,6 @@ export function collectRecentSessionsList(limit = 50, explicitAppData = '') {
       totalTokens: s.totalTokens,
       estimatedCostUsd: s.estimatedCostUsd,
       cacheHitRatio: s.cacheHitRatio,
-      outputTokPerSec: s.outputTokPerSec || 0,
       isSubagent: s.isSubagent,
       parentConversationId: s.parentConversationId,
       subagentRole: s.subagentRole,
@@ -988,7 +981,6 @@ export function collectCrossSessionInsights({
       totalTokens: s.totalTokens,
       estimatedCostUsd: s.estimatedCostUsd,
       cacheHitRatio: s.cacheHitRatio,
-      outputTokPerSec: s.outputTokPerSec || 0,
       isSubagent: s.isSubagent,
       parentConversationId: s.parentConversationId,
       subagentRole: s.subagentRole,

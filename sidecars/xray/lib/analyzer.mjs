@@ -39,7 +39,6 @@ import {
   scanCustomizations,
 } from './customizations.mjs';
 import { runHealthDiagnostics } from './diagnostics.mjs';
-import { computeTurnSpeed, isMachineNextStep, summarizeSessionSpeed } from './telemetry.mjs';
 
 export const ID_RE = /^[0-9a-f-]{8,}$/i;
 const UUID_FIND_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -467,21 +466,6 @@ export async function analyzeConversation(appData, convId, options = {}) {
         if (dbGroups) prevDbGroupsForDiff = dbGroups;
 
         const stepModelSlug = normalizeModelSlug(dbStep?.modelSlug || s.model || rawModelSlug);
-        const curMs = parseIsoMs(s.created_at);
-        const nextStep = i + 1 < steps.length ? steps[i + 1] : null;
-        const nextMs = isMachineNextStep(nextStep) ? parseIsoMs(nextStep.created_at) : 0;
-        const forwardSec = curMs > 0 && nextMs > curMs ? (nextMs - curMs) / 1000 : 0;
-        const tailSec =
-          i === steps.length - 1 && curMs > 0 && transcriptMtime > curMs
-            ? (transcriptMtime - curMs) / 1000
-            : 0;
-        const turnSpeed = computeTurnSpeed({
-          outputTokens,
-          ttftSec: dbStep?.ttftSec || 0,
-          streamSec: dbStep?.streamSec || 0,
-          forwardSec,
-          tailSec,
-        });
         plannerIndices.push(i);
         lastPlannerIdxSoFar = i;
 
@@ -501,11 +485,8 @@ export async function analyzeConversation(appData, convId, options = {}) {
           deltaTokens,
           cacheHitRatio,
           compacted,
-          ttftSec: turnSpeed.ttftSec,
+          ttftSec: dbStep?.ttftSec || 0,
           streamSec: dbStep?.streamSec || 0,
-          genSec: turnSpeed.genSec,
-          tokPerSec: turnSpeed.tokPerSec,
-          speedSource: turnSpeed.speedSource,
           toolCalls: toolCallsSummary,
           hasDbBreakdown: Boolean(dbGroups),
           dbGroups: dbGroups
@@ -528,8 +509,6 @@ export async function analyzeConversation(appData, convId, options = {}) {
           thinkingTokens: entry.thinkingTokens,
           deltaTokens: entry.deltaTokens,
           cacheHitRatio: entry.cacheHitRatio,
-          tokPerSec: entry.tokPerSec,
-          ttftSec: entry.ttftSec,
           createdAt: entry.createdAt,
           compacted: entry.compacted,
         });
@@ -551,7 +530,7 @@ export async function analyzeConversation(appData, convId, options = {}) {
     for (let tIdx = 0; tIdx < s.tool_calls.length; tIdx++) {
       const tc = s.tool_calls[tIdx];
       const name = tc?.name || '';
-      const args = tc?.args && typeof tc.args === 'object' ? tc.args : {};
+      const args = tc.args && typeof tc.args === 'object' ? tc.args : {};
       if (inActiveWindow && (name === 'read_file' || name === 'view_file')) {
         const p = unquote(args.Path || args.AbsolutePath || '');
         const real = p ? safeRealpath(p) : null;
@@ -1018,10 +997,6 @@ export async function analyzeConversation(appData, convId, options = {}) {
     : latestPlanner?.output_tokens || 0;
   const sessionCacheHitRatio =
     cumulativeInputTokens > 0 ? Number(((cumulativeCachedTokens / cumulativeInputTokens) * 100).toFixed(1)) : 0;
-  const speedSummary = summarizeSessionSpeed(stepBrowser, {
-    latestStepStatus: steps.length ? steps[steps.length - 1].status || 'DONE' : 'DONE',
-    lastMtime: transcriptMtime,
-  });
 
   // Safe file:// allowlist for click-to-open in Antigravity Aux Pane
   const rawPaths = [
@@ -1077,7 +1052,6 @@ export async function analyzeConversation(appData, convId, options = {}) {
       sessionCacheHitRatio,
       cumulativeOutputTokens,
     },
-    speed: speedSummary,
     compaction: {
       count: checkpoints.length,
       totalSavedTokens: checkpoints.reduce((a, c) => a + c.savedTokens, 0),
